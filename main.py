@@ -4,7 +4,7 @@ from graph.state import CoverageState
 
 def main() -> None:
     state: CoverageState = {
-        "repo_path": r"D:\Desktop\taiga-back",
+        "repo_path": r"D:\Desktop\coverage-agent\.local\taiga-back",
         "target_modules": [],
         "current_module": "dummy.module",
         "coverage_before": 0.0,
