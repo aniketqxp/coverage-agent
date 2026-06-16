@@ -1,4 +1,5 @@
 import subprocess
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -12,6 +13,8 @@ def auditor(state: CoverageState) -> CoverageState:
     repo_path = Path(state["repo_path"])
     coverage_path = repo_path / "coverage.xml"
     command = [
+        sys.executable,
+        "-m",
         "pytest",
         "--cov",
         "--cov-report=xml",
