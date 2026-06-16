@@ -34,6 +34,10 @@ def _coverage_command(include_term_missing: bool) -> list[str]:
 
 def _run_pytest_coverage(repo_path: Path, include_term_missing: bool) -> subprocess.CompletedProcess[str]:
     command = _coverage_command(include_term_missing)
+    coverage_path = repo_path / "coverage.xml"
+    if coverage_path.exists():
+        coverage_path.unlink()
+
     return subprocess.run(
         command,
         cwd=repo_path,

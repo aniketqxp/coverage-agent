@@ -1,4 +1,5 @@
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -11,7 +12,8 @@ def _reexec_with_local_venv() -> None:
     if Path(sys.executable).resolve() == venv_python.resolve():
         return
 
-    os.execv(str(venv_python), [str(venv_python), *sys.argv])
+    result = subprocess.run([str(venv_python), *sys.argv], check=False)
+    raise SystemExit(result.returncode)
 
 
 _reexec_with_local_venv()
