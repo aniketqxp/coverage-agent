@@ -1,10 +1,9 @@
 ## Done
 - Repo created
 - Scaffolding graph skeleton
-
-## In Progress
 - Implement Auditor node (real pytest --cov subprocess call)
+- Implement Writer stub (prints scoped Claude Agent SDK prompt)
+- Implement Verifier stub (real pytest --cov rerun and coverage delta check)
 
 ## Next
-- Implement Writer node (real Claude Agent SDK query())
-- Implement Verifier node (coverage delta check)
+- Implement real Writer node using claude_agent_sdk.query()
