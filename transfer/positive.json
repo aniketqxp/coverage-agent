@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "source": "agent-authored",
+  "cases": [
+    {
+      "name": "line_gain",
+      "before": {
+        "ok": true,
+        "error": "",
+        "tests": {
+          "test_existing": "passed"
+        },
+        "coverage": {
+          "lines_covered": 1,
+          "lines_total": 4,
+          "branches_covered": 0,
+          "branches_total": 2,
+          "executed_lines": [
+            1
+          ],
+          "executed_branches": []
+        }
+      },
+      "after": {
+        "ok": true,
+        "error": "",
+        "tests": {
+          "test_existing": "passed"
+        },
+        "coverage": {
+          "lines_covered": 2,
+          "lines_total": 4,
+          "branches_covered": 0,
+          "branches_total": 2,
+          "executed_lines": [
+            1,
+            2
+          ],
+          "executed_branches": []
+        }
+      },
+      "expect": []
+    },
+    {
+      "name": "branch_gain",
+      "before": {
+        "ok": true,
+        "error": "",
+        "tests": {
+          "test_existing": "passed"
+        },
+        "coverage": {
+          "lines_covered": 2,
+          "lines_total": 4,
+          "branches_covered": 0,
+          "branches_total": 2,
+          "executed_lines": [
+            1,
+            2
+          ],
+          "executed_branches": []
+        }
+      },
+      "after": {
+        "ok": true,
+        "error": "",
+        "tests": {
+          "test_existing": "passed"
+        },
+        "coverage": {
+          "lines_covered": 2,
+          "lines_total": 4,
+          "branches_covered": 1,
+          "branches_total": 2,
+          "executed_lines": [
+            1,
+            2
+          ],
+          "executed_branches": [
+            [
+              1,
+              2
+            ]
+          ]
+        }
+      },
+      "expect": []
+    },
+    {
+      "name": "candidate_failure",
+      "before": {
+        "ok": true,
+        "error": "",
+        "tests": {
+          "test_existing": "passed"
+        },
+        "coverage": {
+          "lines_covered": 1,
+          "lines_total": 4,
+          "branches_covered": 0,
+          "branches_total": 2,
+          "executed_lines": [
+            1
+          ],
+          "executed_branches": []
+        }
+      },
+      "after": {
+        "ok": false,
+        "error": "candidate failed",
+        "tests": {
+          "test_existing": "passed"
+        },
+        "coverage": {
+          "lines_covered": 1,
+          "lines_total": 4,
+          "branches_covered": 0,
+          "branches_total": 2,
+          "executed_lines": [
+            1
+          ],
+          "executed_branches": []
+        }
+      },
+      "expect": [
+        "candidate failed"
+      ]
+    },
+    {
+      "name": "lost_coverage",
+      "before": {
+        "ok": true,
+        "error": "",
+        "tests": {
+          "test_existing": "passed"
+        },
+        "coverage": {
+          "lines_covered": 2,
+          "lines_total": 5,
+          "branches_covered": 1,
+          "branches_total": 3,
+          "executed_lines": [
+            1,
+            2
+          ],
+          "executed_branches": [
+            [
+              1,
+              2
+            ]
+          ]
+        }
+      },
+      "after": {
+        "ok": true,
+        "error": "",
+        "tests": {
+          "test_existing": "passed"
+        },
+        "coverage": {
+          "lines_covered": 3,
+          "lines_total": 5,
+          "branches_covered": 2,
+          "branches_total": 3,
+          "executed_lines": [
+            1,
+            3,
+            4
+          ],
+          "executed_branches": [
+            [
+              1,
+              3
+            ],
+            [
+              3,
+              4
+            ]
+          ]
+        }
+      },
+      "expect": [
+        "lines no longer covered: [2]",
+        "branches no longer covered: [(1, 2)]"
+      ]
+    }
+  ]
+}
