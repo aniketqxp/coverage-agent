@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "source": "agent-authored",
+  "path": "toy_pricing.py",
+  "cases": [
+    {"name": "x", "function": "shipping_cost", "args": [1], "expect": {"returns": 5}}
+  ]
+}

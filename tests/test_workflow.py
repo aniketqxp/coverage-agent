@@ -15,13 +15,6 @@ def proposal(body, name="case", imports="from toy_pricing import shipping_cost")
     return Proposal(f"tests/test_generated_{name}.py", f"{imports}\n\ndef test_{name}():\n    {body}\n")
 
 
-def toy_with_tests(tmp_path, existing_tests):
-    fixture = tmp_path / "toy"
-    shutil.copytree(FIXTURE, fixture, ignore=shutil.ignore_patterns("__pycache__"))
-    (fixture / "tests" / "test_existing.py").write_text(existing_tests)
-    return fixture
-
-
 def test_retries_after_failed_test_then_accepts_improvement():
     writer = ScriptedWriter(DEMO_PROPOSALS)
     result = run_workflow(writer)
@@ -36,14 +29,14 @@ def test_retries_after_failed_test_then_accepts_improvement():
     assert after["missing_lines"]
 
 
-def test_branch_only_gain_is_accepted(tmp_path):
-    fixture = toy_with_tests(
-        tmp_path,
+def test_branch_only_gain_is_accepted():
+    existing = (
         "from toy_pricing import shipping_cost\n\ndef test_express():\n"
         "    assert shipping_cost(1, True) == 12\n"
-        "    assert shipping_cost(2, True) == 16\n",
+        "    assert shipping_cost(2, True) == 16\n"
     )
-    result = run_workflow(ScriptedWriter([proposal("assert shipping_cost(2) == 9")]), fixture=fixture)
+    writer = ScriptedWriter([proposal("assert shipping_cost(2) == 9")])
+    result = run_workflow(writer, existing_tests=existing)
     before, after = result["baseline"]["coverage"], result["current"]["coverage"]
     assert result["status"] == "improved"
     assert after["lines_covered"] == before["lines_covered"]
@@ -84,10 +77,9 @@ def test_writer_errors_are_bounded():
     assert (result["status"], writer.calls) == ("stopped", 3)
 
 
-def test_failing_baseline_never_calls_writer(tmp_path):
-    fixture = toy_with_tests(tmp_path, "def test_broken():\n    assert False\n")
+def test_failing_baseline_never_calls_writer():
     writer = ScriptedWriter(DEMO_PROPOSALS)
-    result = run_workflow(writer, fixture=fixture)
+    result = run_workflow(writer, existing_tests="def test_broken():\n    assert False\n")
     assert result["status"] == "baseline_failed"
     assert writer.requests == []
 
@@ -119,7 +111,8 @@ def test_attempt_limit_cannot_be_raised():
     ],
 )
 def test_validation_rejects(candidate, tmp_path):
-    fixture = toy_with_tests(tmp_path, "")
+    fixture = tmp_path / "toy"
+    shutil.copytree(FIXTURE, fixture, ignore=shutil.ignore_patterns("__pycache__"))
     source = (fixture / "toy_pricing.py").read_text()
     with pytest.raises(ProposalRejected):
         validate(candidate, fixture, "toy_pricing", source)

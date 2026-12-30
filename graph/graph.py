@@ -32,17 +32,20 @@ def build_graph(writer: ProposalWriter):
 
 
 def run_workflow(
-    writer: ProposalWriter, max_attempts: int = ATTEMPT_LIMIT, fixture: Path = FIXTURE
+    writer: ProposalWriter, max_attempts: int = ATTEMPT_LIMIT, existing_tests: str | None = None
 ) -> CoverageState:
-    """Run against a temporary copy of a toy fixture; the copy is removed afterwards.
+    """Run against a temporary copy of the bundled toy fixture, removed afterwards.
 
-    `fixture` exists for tests and must contain toy_pricing.py and tests/.
+    There is no repository path argument. `existing_tests` replaces the fixture's
+    test file for contract tests; it is trusted caller code and is not validated.
     """
     if not 1 <= max_attempts <= ATTEMPT_LIMIT:
         raise ValueError(f"max_attempts must be between 1 and {ATTEMPT_LIMIT}")
     with tempfile.TemporaryDirectory(prefix="coverage-agent-") as temp_dir:
         workspace = Path(temp_dir) / "toy"
-        shutil.copytree(fixture, workspace, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(FIXTURE, workspace, ignore=shutil.ignore_patterns("__pycache__"))
+        if existing_tests is not None:
+            (workspace / "tests" / "test_existing.py").write_text(existing_tests, encoding="utf-8")
         state: CoverageState = {
             "workspace": str(workspace), "max_attempts": max_attempts, "attempt": 0,
             "status": "running", "reason": "", "baseline": {}, "current": {},

@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "source": "agent-authored",
+  "cases": [
+    {"name": "one_kg_is_heavy", "function": "shipping_cost", "args": [1], "expect": {"returns": 9}}
+  ]
+}

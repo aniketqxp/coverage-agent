@@ -1,6 +1,8 @@
 import argparse
+from pathlib import Path
 
-from graph.graph import run_workflow
+from graph.cases import CaseError, CaseWriter
+from graph.graph import ATTEMPT_LIMIT, run_workflow
 from graph.writers import ClaudeWriter, Proposal, ScriptedWriter
 
 
@@ -37,16 +39,36 @@ def _format(coverage: dict) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Coverage loop on the bundled toy module.")
-    parser.add_argument(
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument(
         "--writer", choices=["scripted", "claude"], default="scripted",
         help="'scripted' (default) is offline; 'claude' calls a paid API",
     )
+    source.add_argument("--cases", type=Path, help="JSON test cases (offline, data only)")
+    parser.add_argument(
+        "--allow-paid-api", action="store_true", help="required with --writer claude",
+    )
     args = parser.parse_args(argv)
-    writer = ClaudeWriter() if args.writer == "claude" else ScriptedWriter(DEMO_PROPOSALS)
+    if args.writer == "claude" and not args.allow_paid_api:
+        parser.error("--writer claude makes paid API calls; add --allow-paid-api")
 
-    result = run_workflow(writer)
+    attempts = ATTEMPT_LIMIT
+    if args.cases:
+        try:
+            writer = CaseWriter.from_file(args.cases)
+        except (CaseError, OSError) as error:
+            print(f"rejected before execution: {error}")
+            return 2
+        attempts = 1
+        label = f"json cases ({writer.source}, declared by the file; toy module only)"
+    elif args.writer == "claude":
+        writer, label = ClaudeWriter(allow_paid_api=True), "claude"
+    else:
+        writer, label = ScriptedWriter(DEMO_PROPOSALS), "scripted"
 
-    print(f"writer: {args.writer}")
+    result = run_workflow(writer, max_attempts=attempts)
+
+    print(f"writer: {label}")
     if result["baseline"].get("coverage"):
         print(f"before: {_format(result['baseline']['coverage'])}")
     for record in result["history"]:

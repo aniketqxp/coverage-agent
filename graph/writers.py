@@ -82,7 +82,11 @@ def parse_reply(text: str) -> Proposal:
 class ClaudeWriter:
     """Generation through claude_agent_sdk.query(). Calls a paid API."""
 
-    def __init__(self, query_fn: Callable[..., Any] | None = None) -> None:
+    def __init__(
+        self, query_fn: Callable[..., Any] | None = None, *, allow_paid_api: bool = False
+    ) -> None:
+        if query_fn is None and allow_paid_api is not True:
+            raise PermissionError("the Agent SDK path is paid; pass allow_paid_api=True")
         self._query_fn = query_fn
 
     def propose(self, request: WriterRequest) -> Proposal | None:

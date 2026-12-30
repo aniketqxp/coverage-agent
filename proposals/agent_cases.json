@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "source": "agent-authored",
+  "cases": [
+    {"name": "negative_weight", "function": "shipping_cost", "args": [-0.5], "expect": {"raises": "ValueError"}},
+    {"name": "just_over_one_kg_express", "function": "shipping_cost", "args": [1.01, true], "expect": {"returns": 16}},
+    {"name": "negative_total", "function": "discount_percent", "args": [-1, false], "expect": {"raises": "ValueError"}},
+    {"name": "member_at_threshold", "function": "discount_percent", "args": [100, true], "expect": {"returns": 15}},
+    {"name": "member_below_threshold", "function": "discount_percent", "args": [99.99, true], "expect": {"returns": 5}},
+    {"name": "non_member_large_total", "function": "discount_percent", "args": [500, false], "expect": {"returns": 0}}
+  ]
+}
