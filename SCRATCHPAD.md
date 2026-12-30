@@ -5,5 +5,22 @@
 - Implement Writer stub (prints scoped Claude Agent SDK prompt)
 - Implement Verifier stub (real pytest --cov rerun and coverage delta check)
 
+- Auditor, writer, verifier loop runs end to end on `fixtures/toy_pricing`
+  in a temporary copy (line and branch coverage, max 3 attempts)
+- Pluggable writer: `ScriptedWriter` (offline) and `ClaudeWriter` (SDK)
+- Proposal path and AST allowlist checks before execution
+
+## Run (Python with pytest, pytest-cov, langgraph, claude-agent-sdk; checked on 3.13)
+- `py -3.13 main.py`: offline scripted demo
+- `py -3.13 -m pytest`: contract tests
+- `py -3.13 main.py --writer claude`: paid API, up to 3 calls at $0.50 budget each
+
+## Limits
+- `ClaudeWriter` is tested only against a fake `query()`; never run against the API
+- The AST allowlist is not an OS sandbox
+- Only the toy module is supported; the taiga-back run path was removed
+  (previous version: commit 622316b)
+
 ## Next
-- Implement real Writer node using claude_agent_sdk.query()
+- Run `ClaudeWriter` once on the toy module and record the result
+- Isolate test execution before pointing the loop at a real repository
