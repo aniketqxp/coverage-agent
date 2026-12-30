@@ -1,0 +1,368 @@
+{
+ "captured": "2026-12-29",
+ "python": "3.13.7",
+ "commit": "4a20736",
+ "module": "\"\"\"Invented pricing rules used only as a coverage fixture.\"\"\"\n\n\ndef shipping_cost(weight_kg, express=False):\n    if weight_kg <= 0:\n        raise ValueError(\"weight must be positive\")\n    if weight_kg <= 1:\n        cost = 5\n    else:\n        cost = 9\n    if express:\n        cost += 7\n    return cost\n\n\ndef discount_percent(total, is_member):\n    if total < 0:\n        raise ValueError(\"total must not be negative\")\n    if is_member and total >= 100:\n        return 15\n    if is_member:\n        return 5\n    return 0\n",
+ "existing_test": "from toy_pricing import shipping_cost\n\n\ndef test_light_parcel():\n    assert shipping_cost(1) == 5\n",
+ "wrong": {
+  "file": "negative_wrong_expectation.json",
+  "input": "{\n  \"schema_version\": 1,\n  \"source\": \"agent-authored\",\n  \"cases\": [\n    {\"name\": \"one_kg_is_heavy\", \"function\": \"shipping_cost\", \"args\": [1], \"expect\": {\"returns\": 9}}\n  ]\n}\n",
+  "rendered": "from toy_pricing import shipping_cost\n\n\ndef test_one_kg_is_heavy():\n    assert shipping_cost(1) == 9\n",
+  "status": "stopped",
+  "failures": [
+   "pytest exit 1; not passed: ['tests.test_generated_cases::test_one_kg_is_heavy'] ['test_one_kg_is_heavy: assert 5 == 9\\n +  where 5 = shipping_cost(1)']"
+  ],
+  "before": {
+   "lines_covered": 7,
+   "lines_total": 17,
+   "branches_covered": 3,
+   "branches_total": 12,
+   "executed_lines": [
+    4,
+    5,
+    7,
+    8,
+    11,
+    13,
+    16
+   ],
+   "executed_branches": [
+    [
+     5,
+     7
+    ],
+    [
+     7,
+     8
+    ],
+    [
+     11,
+     13
+    ]
+   ],
+   "missing_lines": [
+    6,
+    10,
+    12,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "missing_branches": [
+    [
+     5,
+     6
+    ],
+    [
+     7,
+     10
+    ],
+    [
+     11,
+     12
+    ],
+    [
+     17,
+     18
+    ],
+    [
+     17,
+     19
+    ],
+    [
+     19,
+     20
+    ],
+    [
+     19,
+     21
+    ],
+    [
+     21,
+     22
+    ],
+    [
+     21,
+     23
+    ]
+   ]
+  },
+  "after": {
+   "lines_covered": 7,
+   "lines_total": 17,
+   "branches_covered": 3,
+   "branches_total": 12,
+   "executed_lines": [
+    4,
+    5,
+    7,
+    8,
+    11,
+    13,
+    16
+   ],
+   "executed_branches": [
+    [
+     5,
+     7
+    ],
+    [
+     7,
+     8
+    ],
+    [
+     11,
+     13
+    ]
+   ],
+   "missing_lines": [
+    6,
+    10,
+    12,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "missing_branches": [
+    [
+     5,
+     6
+    ],
+    [
+     7,
+     10
+    ],
+    [
+     11,
+     12
+    ],
+    [
+     17,
+     18
+    ],
+    [
+     17,
+     19
+    ],
+    [
+     19,
+     20
+    ],
+    [
+     19,
+     21
+    ],
+    [
+     21,
+     22
+    ],
+    [
+     21,
+     23
+    ]
+   ]
+  }
+ },
+ "extra": {
+  "file": "negative_extra_field.json",
+  "input": "{\n  \"schema_version\": 1,\n  \"source\": \"agent-authored\",\n  \"path\": \"toy_pricing.py\",\n  \"cases\": [\n    {\"name\": \"x\", \"function\": \"shipping_cost\", \"args\": [1], \"expect\": {\"returns\": 5}}\n  ]\n}\n",
+  "schema_error": "document must be an object with exactly the keys ['cases', 'schema_version', 'source']"
+ },
+ "valid": {
+  "file": "agent_cases.json",
+  "input": "{\n  \"schema_version\": 1,\n  \"source\": \"agent-authored\",\n  \"cases\": [\n    {\"name\": \"negative_weight\", \"function\": \"shipping_cost\", \"args\": [-0.5], \"expect\": {\"raises\": \"ValueError\"}},\n    {\"name\": \"just_over_one_kg_express\", \"function\": \"shipping_cost\", \"args\": [1.01, true], \"expect\": {\"returns\": 16}},\n    {\"name\": \"negative_total\", \"function\": \"discount_percent\", \"args\": [-1, false], \"expect\": {\"raises\": \"ValueError\"}},\n    {\"name\": \"member_at_threshold\", \"function\": \"discount_percent\", \"args\": [100, true], \"expect\": {\"returns\": 15}},\n    {\"name\": \"member_below_threshold\", \"function\": \"discount_percent\", \"args\": [99.99, true], \"expect\": {\"returns\": 5}},\n    {\"name\": \"non_member_large_total\", \"function\": \"discount_percent\", \"args\": [500, false], \"expect\": {\"returns\": 0}}\n  ]\n}\n",
+  "rendered": "import pytest\nfrom toy_pricing import discount_percent, shipping_cost\n\n\ndef test_negative_weight():\n    with pytest.raises(ValueError):\n        shipping_cost(-0.5)\n\n\ndef test_just_over_one_kg_express():\n    assert shipping_cost(1.01, True) == 16\n\n\ndef test_negative_total():\n    with pytest.raises(ValueError):\n        discount_percent(-1, False)\n\n\ndef test_member_at_threshold():\n    assert discount_percent(100, True) == 15\n\n\ndef test_member_below_threshold():\n    assert discount_percent(99.99, True) == 5\n\n\ndef test_non_member_large_total():\n    assert discount_percent(500, False) == 0\n",
+  "status": "improved",
+  "failures": [],
+  "before": {
+   "lines_covered": 7,
+   "lines_total": 17,
+   "branches_covered": 3,
+   "branches_total": 12,
+   "executed_lines": [
+    4,
+    5,
+    7,
+    8,
+    11,
+    13,
+    16
+   ],
+   "executed_branches": [
+    [
+     5,
+     7
+    ],
+    [
+     7,
+     8
+    ],
+    [
+     11,
+     13
+    ]
+   ],
+   "missing_lines": [
+    6,
+    10,
+    12,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "missing_branches": [
+    [
+     5,
+     6
+    ],
+    [
+     7,
+     10
+    ],
+    [
+     11,
+     12
+    ],
+    [
+     17,
+     18
+    ],
+    [
+     17,
+     19
+    ],
+    [
+     19,
+     20
+    ],
+    [
+     19,
+     21
+    ],
+    [
+     21,
+     22
+    ],
+    [
+     21,
+     23
+    ]
+   ]
+  },
+  "after": {
+   "lines_covered": 17,
+   "lines_total": 17,
+   "branches_covered": 12,
+   "branches_total": 12,
+   "executed_lines": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    10,
+    11,
+    12,
+    13,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "executed_branches": [
+    [
+     5,
+     6
+    ],
+    [
+     5,
+     7
+    ],
+    [
+     7,
+     8
+    ],
+    [
+     7,
+     10
+    ],
+    [
+     11,
+     12
+    ],
+    [
+     11,
+     13
+    ],
+    [
+     17,
+     18
+    ],
+    [
+     17,
+     19
+    ],
+    [
+     19,
+     20
+    ],
+    [
+     19,
+     21
+    ],
+    [
+     21,
+     22
+    ],
+    [
+     21,
+     23
+    ]
+   ],
+   "missing_lines": [],
+   "missing_branches": []
+  }
+ },
+ "scripted": {
+  "before": {
+   "lines": [
+    7,
+    17
+   ],
+   "branches": [
+    3,
+    12
+   ]
+  },
+  "after": {
+   "lines": [
+    15,
+    17
+   ],
+   "branches": [
+    10,
+    12
+   ]
+  },
+  "attempts": [
+   false,
+   true
+  ]
+ }
+}

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Toy test-generation loop: recorded run</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--paper:#f6f7f4;--ink:#17201d;--soft:#55625d;--rule:#cdd3cd;--hit:#00684a;--miss:#b23a10;--new:#e1efe4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 "Sitka Text",Georgia,serif}
+main{max-width:1180px;margin:auto;padding:40px 24px 56px}
+h1{font-size:34px;line-height:1.15;margin:0 0 8px}
+h2{font-size:21px;margin:48px 0 12px;padding-top:12px;border-top:2px solid var(--ink)}
+h3{font-size:17px;margin:0 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+code,pre,table,.num{font-family:"Cascadia Mono",Consolas,monospace;font-variant-numeric:tabular-nums}
+code{font-size:.88em}
+.soft{color:var(--soft)}
+.result{display:flex;flex-wrap:wrap;gap:8px 48px;margin:24px 0}
+.result div{font-size:15px;color:var(--soft)}
+.result b{display:block;font:600 40px/1.2 "Cascadia Mono",Consolas,monospace;color:var(--ink)}
+.result s{text-decoration:none;color:var(--miss)}
+.result em{font-style:normal;color:var(--hit)}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);list-style:none;margin:0;padding:0;border:1px solid var(--rule);background:#fff}
+.flow li{padding:14px 16px;border-left:1px solid var(--rule);font-size:15px}
+.flow li:first-child{border:0}
+.flow strong{display:block;font-size:17px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:start}
+.scroll{overflow-x:auto;background:#fff;border:1px solid var(--rule)}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.7}
+th,td{padding:0 8px;text-align:center;white-space:pre}
+thead th{font-weight:600;border-bottom:1px solid var(--rule);padding:6px 8px}
+tbody th{color:var(--soft);font-weight:400}
+.src{text-align:left;border-left:1px solid var(--rule);width:100%}
+.hit{color:var(--hit)}.miss{color:var(--miss);font-weight:700}
+tr.new{background:var(--new)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+.pair>section{min-width:0}
+pre{margin:0 0 12px;padding:14px;background:#fff;border:1px solid var(--rule);font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.verdict{font-weight:700;padding-left:10px;border-left:5px solid}
+.no{border-color:var(--miss);color:var(--miss)}.yes{border-color:var(--hit);color:var(--hit)}
+ul{padding-left:20px;max-width:78ch}
+@media(max-width:800px){main{padding:24px 14px}h1{font-size:27px}.result b{font-size:31px}
+.flow,.split,.pair{grid-template-columns:minmax(0,1fr)}.flow li{border-left:0;border-top:1px solid var(--rule)}
+table{font-size:12px}th,td{padding:0 4px}}
+</style></head><body><main>
+<h1>Toy test-generation loop: one recorded run</h1>
+<p>A coding agent proposed test cases as JSON for an invented 17-statement pricing module.
+The loop rendered them, ran them, and kept them only because every test passed and coverage rose.</p>
+<div class="result">
+<div>Lines run<b><s>7/17</s> → <em>17/17</em></b></div>
+<div>Branches taken<b><s>3/12</s> → <em>12/12</em></b></div>
+</div>
+
+<h2>The flow</h2>
+<ol class="flow">
+<li><strong>1. Audit</strong>Run the one existing test under coverage.py. Result: lines 7/17, branches 3/12.</li>
+<li><strong>2. Proposal</strong>Read one JSON document. Anything outside the schema stops here, before execution.</li>
+<li><strong>3. Test</strong>Trusted code renders a pytest file, checks it against an AST allowlist, and runs it in a temporary copy.</li>
+<li><strong>4. Verify</strong>Keep it only if all tests pass, no covered line or branch is lost, and coverage rises. Otherwise delete it.</li>
+</ol>
+
+<h2>What the accepted proposal changed</h2>
+<div class="split">
+<div class="scroll"><table>
+<thead><tr><th rowspan="2">line</th><th colspan="2">before</th><th colspan="2">after</th><th rowspan="2" class="src">toy_pricing.py</th></tr>
+<tr><th>run</th><th>br.</th><th>run</th><th>br.</th></tr></thead>
+<tbody>
+<tr><th>1</th><td></td><td></td><td></td><td></td><td class="src">"""Invented pricing rules used only as a coverage fixture."""</td></tr>
+<tr><th>2</th><td></td><td></td><td></td><td></td><td class="src"></td></tr>
+<tr><th>3</th><td></td><td></td><td></td><td></td><td class="src"></td></tr>
+<tr><th>4</th><td class="hit" title="run">●</td><td></td><td class="hit" title="run">●</td><td></td><td class="src">def shipping_cost(weight_kg, express=False):</td></tr>
+<tr><th>5</th><td class="hit" title="run">●</td><td class="miss">1/2</td><td class="hit" title="run">●</td><td class="hit">2/2</td><td class="src">    if weight_kg &lt;= 0:</td></tr>
+<tr class=new><th>6</th><td class="miss" title="not run">○</td><td></td><td class="hit" title="run">●</td><td></td><td class="src">        raise ValueError("weight must be positive")</td></tr>
+<tr><th>7</th><td class="hit" title="run">●</td><td class="miss">1/2</td><td class="hit" title="run">●</td><td class="hit">2/2</td><td class="src">    if weight_kg &lt;= 1:</td></tr>
+<tr><th>8</th><td class="hit" title="run">●</td><td></td><td class="hit" title="run">●</td><td></td><td class="src">        cost = 5</td></tr>
+<tr><th>9</th><td></td><td></td><td></td><td></td><td class="src">    else:</td></tr>
+<tr class=new><th>10</th><td class="miss" title="not run">○</td><td></td><td class="hit" title="run">●</td><td></td><td class="src">        cost = 9</td></tr>
+<tr><th>11</th><td class="hit" title="run">●</td><td class="miss">1/2</td><td class="hit" title="run">●</td><td class="hit">2/2</td><td class="src">    if express:</td></tr>
+<tr class=new><th>12</th><td class="miss" title="not run">○</td><td></td><td class="hit" title="run">●</td><td></td><td class="src">        cost += 7</td></tr>
+<tr><th>13</th><td class="hit" title="run">●</td><td></td><td class="hit" title="run">●</td><td></td><td class="src">    return cost</td></tr>
+<tr><th>14</th><td></td><td></td><td></td><td></td><td class="src"></td></tr>
+<tr><th>15</th><td></td><td></td><td></td><td></td><td class="src"></td></tr>
+<tr><th>16</th><td class="hit" title="run">●</td><td></td><td class="hit" title="run">●</td><td></td><td class="src">def discount_percent(total, is_member):</td></tr>
+<tr class=new><th>17</th><td class="miss" title="not run">○</td><td class="miss">0/2</td><td class="hit" title="run">●</td><td class="hit">2/2</td><td class="src">    if total &lt; 0:</td></tr>
+<tr class=new><th>18</th><td class="miss" title="not run">○</td><td></td><td class="hit" title="run">●</td><td></td><td class="src">        raise ValueError("total must not be negative")</td></tr>
+<tr class=new><th>19</th><td class="miss" title="not run">○</td><td class="miss">0/2</td><td class="hit" title="run">●</td><td class="hit">2/2</td><td class="src">    if is_member and total &gt;= 100:</td></tr>
+<tr class=new><th>20</th><td class="miss" title="not run">○</td><td></td><td class="hit" title="run">●</td><td></td><td class="src">        return 15</td></tr>
+<tr class=new><th>21</th><td class="miss" title="not run">○</td><td class="miss">0/2</td><td class="hit" title="run">●</td><td class="hit">2/2</td><td class="src">    if is_member:</td></tr>
+<tr class=new><th>22</th><td class="miss" title="not run">○</td><td></td><td class="hit" title="run">●</td><td></td><td class="src">        return 5</td></tr>
+<tr class=new><th>23</th><td class="miss" title="not run">○</td><td></td><td class="hit" title="run">●</td><td></td><td class="src">    return 0</td></tr>
+</tbody></table></div>
+<div>
+<p><span class="hit">●</span> run &nbsp; <span class="miss">○</span> not run<br>
+“br.” is branches taken out of branches possible at that line. Shaded lines ran only after the proposal. <code>def</code> lines count as run because importing the module executes them.</p>
+<p>The one test that existed before:</p>
+<pre>from toy_pricing import shipping_cost
+
+
+def test_light_parcel():
+    assert shipping_cost(1) == 5</pre>
+</div></div>
+
+<h2>A rejected proposal, then a valid one</h2>
+<div class="pair">
+<section><h3>Wrong expectation</h3>
+<p class="verdict no">Discarded after running. Coverage stayed 7/17 lines, 3/12 branches.</p>
+<pre>{
+  "schema_version": 1,
+  "source": "agent-authored",
+  "cases": [
+    {"name": "one_kg_is_heavy", "function": "shipping_cost", "args": [1], "expect": {"returns": 9}}
+  ]
+}</pre>
+<p>A 1 kg parcel costs 5, and the case expected 9. pytest reported:</p>
+<pre>assert 5 == 9
+ +  where 5 = shipping_cost(1)</pre>
+<p>This case is wrong on purpose.</p>
+<h3>Extra field naming a path</h3>
+<p class="verdict no">Rejected before anything ran.</p>
+<pre>{
+  "schema_version": 1,
+  "source": "agent-authored",
+  "path": "toy_pricing.py",
+  "cases": [
+    {"name": "x", "function": "shipping_cost", "args": [1], "expect": {"returns": 5}}
+  ]
+}</pre>
+<pre>document must be an object with exactly the keys ['cases', 'schema_version', 'source']</pre>
+<p>Also wrong on purpose.</p></section>
+<section><h3>Six cases aimed at the unrun branches</h3>
+<p class="verdict yes">Accepted on its first run.</p>
+<pre>{
+  "schema_version": 1,
+  "source": "agent-authored",
+  "cases": [
+    {"name": "negative_weight", "function": "shipping_cost", "args": [-0.5], "expect": {"raises": "ValueError"}},
+    {"name": "just_over_one_kg_express", "function": "shipping_cost", "args": [1.01, true], "expect": {"returns": 16}},
+    {"name": "negative_total", "function": "discount_percent", "args": [-1, false], "expect": {"raises": "ValueError"}},
+    {"name": "member_at_threshold", "function": "discount_percent", "args": [100, true], "expect": {"returns": 15}},
+    {"name": "member_below_threshold", "function": "discount_percent", "args": [99.99, true], "expect": {"returns": 5}},
+    {"name": "non_member_large_total", "function": "discount_percent", "args": [500, false], "expect": {"returns": 0}}
+  ]
+}</pre>
+<p>What the trusted renderer turned it into:</p>
+<pre>import pytest
+from toy_pricing import discount_percent, shipping_cost
+
+
+def test_negative_weight():
+    with pytest.raises(ValueError):
+        shipping_cost(-0.5)
+
+
+def test_just_over_one_kg_express():
+    assert shipping_cost(1.01, True) == 16
+
+
+def test_negative_total():
+    with pytest.raises(ValueError):
+        discount_percent(-1, False)
+
+
+def test_member_at_threshold():
+    assert discount_percent(100, True) == 15
+
+
+def test_member_below_threshold():
+    assert discount_percent(99.99, True) == 5
+
+
+def test_non_member_large_total():
+    assert discount_percent(500, False) == 0</pre></section>
+</div>
+
+<h2>The JSON boundary</h2>
+<ul>
+<li>Top level: exactly <code>schema_version</code>, <code>source</code>, <code>cases</code>. 4096 bytes and 1–10 cases at most.</li>
+<li>Each case: <code>name</code>, <code>function</code>, <code>args</code>, <code>expect</code>. Only <code>shipping_cost</code> and <code>discount_percent</code>.</li>
+<li>Arguments are typed numbers within ±1,000,000, or booleans. The expectation is a returned number or <code>ValueError</code>.</li>
+<li>No field can carry Python, a path or an import. <code>source</code> is self-declared and not verified.</li>
+</ul>
+
+<h2>What this does not show</h2>
+<ul>
+<li><strong>No arbitrary repositories.</strong> The workflow has no repository argument, and the case schema lists two toy functions by hand. Real dependencies, fixtures, objects and state are not supported.</li>
+<li><strong>Not a sandbox.</strong> Tests run as a normal process under the current user. Real code would need OS-level isolation.</li>
+<li><strong>No claim about AI accuracy.</strong> The same agent (Claude) wrote the module and the accepted cases, with the source in view. One small module is one example.</li>
+<li><strong>No live model call.</strong> The paid Agent SDK path exists, needs explicit opt-in, and was not run.</li>
+<li>Full coverage means each line and branch ran. It does not mean the pricing rules are right.</li>
+</ul>
+
+<h2>Reproduce</h2>
+<p>Separate offline demo with a hand-written writer: 7/17 lines and 3/12 branches before, 15/17 and 10/12 after, with its first proposal discarded.</p>
+<pre>py -3.13 main.py --cases proposals/agent_cases.json
+py -3.13 main.py
+py -3.13 coverage-demo/build.py</pre>
+<p class="soft">Page generated 2026-12-29 by re-running these proposals on Python 3.13.7, code at commit <code>4a20736</code>. Raw values: <a href="evidence.json">evidence.json</a>.</p>
+</main></body></html>
