@@ -1,11 +1,15 @@
-from typing import TypedDict
+from typing import Any, TypedDict
 
 
 class CoverageState(TypedDict):
-    repo_path: str
-    target_modules: list[str]
-    current_module: str
-    coverage_before: float
-    coverage_after: float
+    workspace: str
+    max_attempts: int
+    attempt: int
+    status: str
+    reason: str
+    baseline: dict[str, Any]
+    current: dict[str, Any]
+    proposal: dict[str, str] | None
+    seen_proposals: list[str]
     failures: list[str]
-    retry_count: int
+    history: list[dict[str, Any]]

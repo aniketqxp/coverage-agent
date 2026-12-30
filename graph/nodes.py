@@ -1,152 +1,124 @@
-import os
-import re
-import shlex
-import subprocess
-import sys
-import xml.etree.ElementTree as ET
+import hashlib
 from pathlib import Path
 
+from graph.measure import measure, regressions
 from graph.state import CoverageState
+from graph.validation import ProposalRejected, validate
+from graph.writers import Proposal, ProposalWriter, WriterRequest
 
 
-MIN_MODULE_COVERAGE = 85.0
+MODULE_NAME = "toy_pricing"
 
 
-def _pytest_targets() -> list[str]:
-    raw_targets = os.environ.get("COVERAGE_AGENT_PYTEST_ARGS", "")
-    return shlex.split(raw_targets, posix=False)
-
-
-def _coverage_command(include_term_missing: bool) -> list[str]:
-    command = [
-        sys.executable,
-        "-m",
-        "pytest",
-        *_pytest_targets(),
-        "--cov",
-        "--cov-report=xml",
-        "-q",
-    ]
-    if include_term_missing:
-        command.insert(-1, "--cov-report=term-missing")
-    return command
-
-
-def _run_pytest_coverage(repo_path: Path, include_term_missing: bool) -> subprocess.CompletedProcess[str]:
-    command = _coverage_command(include_term_missing)
-    coverage_path = repo_path / "coverage.xml"
-    if coverage_path.exists():
-        coverage_path.unlink()
-
-    return subprocess.run(
-        command,
-        cwd=repo_path,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-
-def _parse_coverage(coverage_path: Path) -> tuple[float, list[str]]:
-    coverage_tree = ET.parse(coverage_path)
-    coverage_root = coverage_tree.getroot()
-    overall_coverage = float(coverage_root.attrib["line-rate"]) * 100
-
-    target_modules: list[str] = []
-    for class_node in coverage_root.findall(".//class"):
-        filename = class_node.attrib.get("filename")
-        line_rate = class_node.attrib.get("line-rate")
-        if filename is None or line_rate is None:
-            continue
-
-        module_coverage = float(line_rate) * 100
-        if module_coverage < MIN_MODULE_COVERAGE:
-            target_modules.append(filename)
-
-    return overall_coverage, target_modules
-
-
-def _failed_test_names(output: str) -> list[str]:
-    failed_names = re.findall(r"FAILED ([^\s]+)", output)
-    error_names = re.findall(r"ERROR ([^\s]+)", output)
-    return failed_names + error_names
+def snapshot(workspace: Path) -> dict[str, str]:
+    return {
+        path.relative_to(workspace).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted(workspace.rglob("*.py"))
+    }
 
 
 def auditor(state: CoverageState) -> CoverageState:
-    repo_path = Path(state["repo_path"])
-    coverage_path = repo_path / "coverage.xml"
-
-    print(f"Auditor: running coverage in {repo_path}")
-    result = _run_pytest_coverage(repo_path, include_term_missing=True)
-
-    if result.returncode != 0:
-        print(result.stdout)
-        print(result.stderr)
-        result.check_returncode()
-
-    coverage_before, target_modules = _parse_coverage(coverage_path)
-    current_module = target_modules[0] if target_modules else ""
-    print(f"Auditor: coverage_before={coverage_before:.2f}")
-    print(f"Auditor: target_modules={target_modules}")
-
-    updated_state: CoverageState = {
-        **state,
-        "coverage_before": coverage_before,
-        "target_modules": target_modules,
-        "current_module": current_module,
-    }
-    return updated_state
+    baseline = measure(Path(state["workspace"]), MODULE_NAME)
+    if not baseline["ok"]:
+        return {**state, "baseline": baseline, "status": "baseline_failed", "reason": baseline["error"]}
+    coverage = baseline["coverage"]
+    status, reason = "running", ""
+    if not coverage["missing_lines"] and not coverage["missing_branches"]:
+        status, reason = "nothing_to_do", "module is fully covered"
+    return {**state, "baseline": baseline, "current": baseline, "status": status, "reason": reason}
 
 
-def writer(state: CoverageState) -> CoverageState:
-    prompt = f"""You are improving pytest coverage for taigaio/taiga-back.
+def make_writer_node(writer: ProposalWriter):
+    def writer_node(state: CoverageState) -> CoverageState:
+        workspace = Path(state["workspace"])
+        attempt = state["attempt"] + 1
+        coverage = state["baseline"]["coverage"]
+        request = WriterRequest(
+            module_name=MODULE_NAME,
+            module_source=(workspace / f"{MODULE_NAME}.py").read_text(encoding="utf-8"),
+            existing_tests="\n".join(
+                p.read_text(encoding="utf-8") for p in sorted((workspace / "tests").glob("*.py"))
+            ),
+            missing_lines=coverage["missing_lines"],
+            missing_branches=coverage["missing_branches"],
+            failures=state["failures"],
+            attempt=attempt,
+        )
+        try:
+            proposal = writer.propose(request)
+        except Exception as error:  # the writer is a plugin boundary
+            return {
+                **state, "attempt": attempt, "proposal": None,
+                "failures": [f"writer error: {type(error).__name__}: {error}"],
+            }
+        data = None if proposal is None else {"path": proposal.path, "content": proposal.content}
+        return {**state, "attempt": attempt, "proposal": data, "failures": []}
 
-Target module: {state['current_module']}
-
-Rules:
-- Add tests only; do not modify existing tests.
-- Keep the change scoped to this single module.
-- Use pytest style consistent with the Taiga test suite.
-- Exercise uncovered branches and edge cases shown by coverage.py.
-- Keep max_budget_usd=0.50 when this prompt is sent through claude_agent_sdk.query().
-
-Return only the test changes needed for this module."""
-    print(f"Writer: target_module={state['current_module']}")
-    print("Writer: prompt:")
-    print(prompt)
-    return {
-        **state,
-        "retry_count": state["retry_count"] + 1,
-    }
+    return writer_node
 
 
 def verifier(state: CoverageState) -> CoverageState:
-    repo_path = Path(state["repo_path"])
-    coverage_path = repo_path / "coverage.xml"
+    workspace = Path(state["workspace"])
+    data = state["proposal"]
+    seen = state["seen_proposals"]
+    current = state["current"]
+    stop = ""
 
-    print("Verifier: running coverage comparison")
-    result = _run_pytest_coverage(repo_path, include_term_missing=False)
-    combined_output = f"{result.stdout}\n{result.stderr}"
-
-    failed_tests = _failed_test_names(combined_output)
-    if result.returncode != 0 and not failed_tests:
-        failed_tests = [f"pytest exited with status {result.returncode}"]
-
-    coverage_after, _ = _parse_coverage(coverage_path)
-    coverage_delta = coverage_after - state["coverage_before"]
-
-    if coverage_after > state["coverage_before"] and not failed_tests:
-        failures: list[str] = []
+    if data is None:
+        if state["failures"]:  # writer raised; retry within the attempt limit
+            failures = state["failures"]
+        else:
+            stop = "writer returned no proposal"
+            failures = [stop]
     else:
-        failures = failed_tests or ["coverage did not increase"]
+        digest = hashlib.sha256(f"{data['path']}\0{data['content']}".encode("utf-8", "replace")).hexdigest()
+        if digest in seen:
+            stop = "writer repeated a previous proposal"
+            failures = [stop]
+        else:
+            seen = [*seen, digest]
+            failures, current = _try_candidate(workspace, state["baseline"], current, Proposal(**data))
 
-    print(f"Verifier: coverage_before={state['coverage_before']:.2f}")
-    print(f"Verifier: coverage_after={coverage_after:.2f}")
-    print(f"Verifier: coverage_delta={coverage_delta:.2f}")
-    print(f"Verifier: failures={failures}")
-
-    return {
-        **state,
-        "coverage_after": coverage_after,
+    record = {
+        "attempt": state["attempt"],
+        "path": data["path"] if data else None,
+        "accepted": not failures,
         "failures": failures,
     }
+    if not failures:
+        status, reason = "improved", "candidate passed all checks"
+    elif stop:
+        status, reason = "stopped", stop
+    elif state["attempt"] >= state["max_attempts"]:
+        status, reason = "stopped", "attempt limit reached"
+    else:
+        status, reason = "running", ""
+    return {
+        **state, "current": current, "seen_proposals": seen, "failures": failures,
+        "history": [*state["history"], record], "status": status, "reason": reason,
+    }
+
+
+def _try_candidate(workspace: Path, baseline: dict, current: dict, proposal: Proposal):
+    """Write and measure one candidate file; delete it unless accepted."""
+    source = (workspace / f"{MODULE_NAME}.py").read_text(encoding="utf-8")
+    try:
+        destination = validate(proposal, workspace, MODULE_NAME, source)
+    except ProposalRejected as error:
+        return [f"rejected: {error}"], current
+
+    before_files = snapshot(workspace)
+    accepted = False
+    try:
+        destination.write_text(proposal.content, encoding="utf-8")
+        after = measure(workspace, MODULE_NAME)
+        failures = regressions(baseline, after)
+        files = snapshot(workspace)
+        files.pop(proposal.path, None)
+        if files != before_files:
+            failures.append("fixture files changed during the test run")
+        accepted = not failures
+    finally:
+        if not accepted:
+            destination.unlink(missing_ok=True)
+    return failures, after if accepted else current
