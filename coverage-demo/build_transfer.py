@@ -33,63 +33,95 @@ def report_rows():
 def table(head, rows):
     cells = "".join(f"<th>{h}</th>" for h in head)
     body = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>" for row in rows)
-    return f'<div class="scroll"><table><thead><tr>{cells}</tr></thead><tbody>{body}</tbody></table></div>'
+    return f'<div class="scroll"><table class="grid"><thead><tr>{cells}</tr></thead><tbody>{body}</tbody></table></div>'
 
 
 def ratio(pair):
     return f"{pair[0]}/{pair[1]}"
 
 
-def listing(module, cov):
-    rows = []
-    for number, line in enumerate(module.rstrip().split("\n"), 1):
-        if number in cov["executed_lines"]:
-            mark = '<td class="hit">● run</td>'
-        elif number in cov["missing_lines"]:
-            mark = '<td class="miss">○ not run</td>'
-        else:
-            mark = "<td></td>"
-        rows.append(f'<tr><td class="n">{number}</td>{mark}<td class="src">{esc(line)}</td></tr>')
-    return ('<div class="scroll" tabindex="0"><table class="code"><thead><tr><th>line</th><th>state</th>'
-            f'<th class="src">toy_pricing.py</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
-
-
 def counts(cov):
     return ((cov["lines_covered"], cov["lines_total"]), (cov["branches_covered"], cov["branches_total"]))
 
 
-def stat(lines, branches, note):
-    return (f'<div class="stat"><p>Lines<b>{lines}</b></p><p>Branches<b>{branches}</b></p></div>'
-            f"<p>{note}</p>")
+def hero(label, lines, branches):
+    """Before and after ratios, large. lines and branches are (before, after) strings."""
+    cells = "".join(f"<div>{name}<b><s>{old}</s> → <em>{new}</em></b></div>"
+                    for name, (old, new) in (("Lines run", lines), ("Branches taken", branches)))
+    return f'<div class="hero"><p>{label}</p><div class="result">{cells}</div></div>'
 
 
-def case(run, key, verdict, tone, body):
-    return (f'<section class="case" data-run="{run}" data-case="{key}">'
-            f'<h3 class="{tone}">{verdict}</h3>{body}</section>')
+def flow(steps):
+    items = "".join(f"<li><strong>{title}</strong>{text}</li>" for title, text in steps)
+    return f'<h2>Run flow</h2><ol class="flow">{items}</ol>'
 
 
-def toy_cases():
+def examples(yes_title, yes_body, no_title, no_body):
+    return ('<h2>Accepted and rejected examples</h2><div class="pair">'
+            f'<section><p class="verdict yes">Accepted</p><h3>{yes_title}</h3>{yes_body}</section>'
+            f'<section><p class="verdict no">Rejected</p><h3>{no_title}</h3>{no_body}</section></div>')
+
+
+def details(summary, text):
+    return f"<details><summary>{summary}</summary>{pre(text)}</details>"
+
+
+def listing(module, before, after):
+    def mark(number, cov):
+        if number in cov["executed_lines"]:
+            return '<td class="hit" title="run">●</td>'
+        if number in cov["missing_lines"]:
+            return '<td class="miss" title="not run">○</td>'
+        return "<td></td>"
+
+    def branch(number, cov):
+        taken = sum(b[0] == number for b in cov["executed_branches"])
+        total = taken + sum(b[0] == number for b in cov["missing_branches"])
+        if not total:
+            return "<td></td>"
+        return f'<td class="{"hit" if taken == total else "miss"}">{taken}/{total}</td>'
+
+    rows = []
+    for number, line in enumerate(module.rstrip().split("\n"), 1):
+        new = number in before["missing_lines"] and number in after["executed_lines"]
+        rows.append(f'<tr{" class=new" if new else ""}><th>{number}</th>{mark(number, before)}{branch(number, before)}'
+                    f'{mark(number, after)}{branch(number, after)}<td class="src">{esc(line)}</td></tr>')
+    return ('<div class="scroll" tabindex="0"><table class="code"><thead><tr><th rowspan="2">line</th>'
+            '<th colspan="2">before</th><th colspan="2">after</th><th rowspan="2" class="src">toy_pricing.py</th></tr>'
+            f'<tr><th>run</th><th>br.</th><th>run</th><th>br.</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+            '<p class="soft"><span class="hit">●</span> run, <span class="miss">○</span> not run, “br.” branches taken '
+            'of possible. Shaded lines ran only with the accepted cases.</p>')
+
+
+def toy_run():
     e = json.loads(read("coverage-demo/evidence.json"))
-    module, valid, wrong, extra = e["module"], e["valid"], e["wrong"], e["extra"]
+    valid, wrong, extra = e["valid"], e["wrong"], e["extra"]
     assert valid["status"] == "improved" and wrong["status"] == "stopped" and "schema_error" in extra
-    base = valid["before"]
-    bl, bb = map(ratio, counts(base))
+    bl, bb = map(ratio, counts(valid["before"]))
     al, ab = map(ratio, counts(valid["after"]))
     wl, wb = map(ratio, counts(wrong["after"]))
-    return "".join([
-        case("toy", "baseline", "Baseline: one existing test", "",
-             stat(bl, bb, "Coverage before any proposal.") + pre(e["existing_test"]) + listing(module, base)),
-        case("toy", "accepted", "Accepted: six added cases", "yes",
-             stat(f"{bl} → {al}", f"{bb} → {ab}", "All tests passed, nothing covered was lost, coverage rose.")
-             + listing(module, valid["after"])
-             + f"<details><summary>Proposal JSON</summary>{pre(valid['input'])}</details>"
-             + f"<details><summary>Rendered pytest file</summary>{pre(valid['rendered'])}</details>"),
-        case("toy", "rejected", "Rejected: two deliberately bad proposals", "no",
-             "<h4>1. Wrong expected value (ran, then discarded)</h4>"
-             + stat(wl, wb, "Coverage stayed at baseline.") + pre(wrong["input"]) + pre(wrong["failures"][0])
-             + "<h4>2. Extra field naming a path (refused before anything ran)</h4>"
-             + pre(extra["input"]) + pre(extra["schema_error"])),
-    ]), e
+    page = (
+        '<p class="target"><span>Target</span><code>toy_pricing.py</code>: an invented pricing module with '
+        '<code>shipping_cost</code> and <code>discount_percent</code>, written by the same agent that wrote the accepted cases.</p>'
+        + hero("Accepted proposal, recorded before → after", (bl, al), (bb, ab))
+        + flow([("1. Baseline", f"One existing test. Lines {bl}, branches {bb}."),
+                ("2. Proposed cases", "Six cases as bounded JSON, written offline."),
+                ("3. Test and verify", "Trusted code renders pytest and runs it in a temporary copy."),
+                ("4. Accept or reject", "All pass, nothing covered is lost, coverage rises: keep. Otherwise discard.")])
+        + examples(
+            "Six cases aimed at unrun branches",
+            f"<p>Lines {bl} → {al}, branches {bb} → {ab}.</p>"
+            + details("Proposal JSON", valid["input"]) + details("Rendered pytest file", valid["rendered"]),
+            "A 1 kg parcel expected to cost 9",
+            f"<p>Deliberately wrong: the cost is 5. It ran, failed and was discarded. Coverage stayed {wl} lines, {wb} branches.</p>"
+            + pre("assert 5 == 9\n +  where 5 = shipping_cost(1)") + details("Proposal JSON", wrong["input"])
+            + "<p>A second bad proposal added a path field and was refused before anything ran.</p>"
+            + details("Refused JSON and schema error", extra["input"].strip() + "\n\n" + extra["schema_error"]))
+        + "<h2>Line by line</h2>" + listing(e["module"], valid["before"], valid["after"])
+        + details("The one existing test", e["existing_test"])
+        + f'<p class="soft">Recorded {e["captured"]} on Python {e["python"]}, code at commit <code>{e["commit"]}</code>; '
+        'exhibit commits <code>cc8e2af</code>, <code>a749fbe</code>.</p>')
+    return f'<section data-run="toy" aria-label="Run A">{page}</section>'
 
 
 def function_source(path, name):
@@ -98,138 +130,144 @@ def function_source(path, name):
     return ast.get_source_segment(source, node), node.lineno
 
 
-def transfer_cases():
+def transfer_run():
     rows = report_rows()
-    direct = rows["Direct baseline"]
-    direct_new = rows["Direct baseline plus four cases"]
-    full = rows["Original project suite"]
-    full_new = rows["Original suite plus four cases"]
+    direct, direct_new = rows["Direct baseline"], rows["Direct baseline plus four cases"]
+    full, full_new = rows["Original project suite"], rows["Original suite plus four cases"]
     positive = json.loads(read("transfer/positive.json"))["cases"]
-    wrong_raw = read("transfer/wrong.json")
-    head = ["Comparison", "Passing tests", "Lines", "Branches"]
-
-    def row(label, value):
-        return [label, value[0], ratio(value[1]), ratio(value[2])]
-
-    def change(label, old, new):
-        return [label, f"{old[0]} → {new[0]}", f"{ratio(old[1])} → {ratio(new[1])}",
-                f"{ratio(old[2])} → {ratio(new[2])}"]
-
-    scope = "Counts cover all of <code>graph/measure.py</code>, not only <code>regressions</code>."
+    source, line = function_source("graph/measure.py", "regressions")
     cases = table(["Case", "Expected return"],
                   [[f"<code>{esc(c['name'])}</code>", f"<code>{esc(json.dumps(c['expect']))}</code>"] for c in positive])
-    return "".join([
-        case("transfer", "baseline", "Baseline: before the four cases", "",
-             table(head, [row("Direct baseline (one new test)", direct), row("Original project suite", full)])
-             + f"<p>{scope}</p>" + pre(read("transfer/baseline/tests/test_existing.py"))),
-        case("transfer", "accepted", "Accepted: four added cases", "yes",
-             table(head, [change("Direct baseline", direct, direct_new), change("Original project suite", full, full_new)])
-             + f"<p>{scope} All {full[0]} original test IDs remained passing.</p>"
-             + "<p><strong>Order matters:</strong> the first three cases were already exercised by the existing suite. "
-             "<code>lost_coverage</code> was added after the agent saw that full-suite report.</p>" + cases
-             + f"<details><summary>All four cases as recorded JSON</summary>{pre(read('transfer/positive.json'))}</details>"),
-        case("transfer", "rejected", "Rejected: deliberately wrong expectation", "no",
-             "<p>The case describes a line gain but expects <code>[\"candidate failed\"]</code>. The generated "
-             "assertion failed and the proposal was rejected, although it executed an additional branch. "
-             "The one direct baseline test was retained. The report records no line or branch counts for "
-             "this run, so none are shown.</p>" + pre(wrong_raw)),
-    ])
+
+    def pair(old, new, i):
+        return ratio(old[i]), ratio(new[i])
+
+    page = (
+        f'<p class="target"><span>Target</span><code>graph.measure.regressions(before, after)</code>: this project\'s own '
+        'accept/reject comparison, fed synthetic measurement records.</p>'
+        + hero(f"Original project suite, {full[0]} → {full_new[0]} passing tests", pair(full, full_new, 1), pair(full, full_new, 2))
+        + '<div class="second">' + hero(f"Separate direct baseline, {direct[0]} → {direct_new[0]} passing tests",
+                                        pair(direct, direct_new, 1), pair(direct, direct_new, 2)) + "</div>"
+        + '<p class="soft">Counts cover all of <code>graph/measure.py</code>, not only <code>regressions</code>. '
+        f'All {full[0]} original test IDs remained passing.</p>'
+        + flow([("1. Baseline", f"Measured twice: a {direct[0]}-test direct file and the {full[0]}-test project suite."),
+                ("2. Proposed cases", "Four cases as bounded JSON, written offline."),
+                ("3. Test and verify", "Trusted code renders pytest; coverage and test outcomes are compared."),
+                ("4. Accept or reject", "All pass, nothing covered is lost, coverage rises: keep. Otherwise reject.")])
+        + examples(
+            "Four cases",
+            cases + "<p><strong>Order matters:</strong> the existing suite already exercised the first three. "
+            "<code>lost_coverage</code> was added after the agent saw the full-suite report.</p>"
+            + details("All four cases as recorded JSON", read("transfer/positive.json")),
+            "A line gain expected to report failure",
+            "<p>Deliberately wrong: it expects <code>[\"candidate failed\"]</code>. The generated assertion failed and "
+            "the proposal was rejected, although it executed an additional branch. The one direct baseline test was "
+            "retained.</p><p>The report records no line or branch counts for this run, so none are shown.</p>"
+            + details("Proposal JSON", read("transfer/wrong.json")))
+        + f"<h2>The target function</h2><p class=\"soft\">graph/measure.py, from line {line}. Per-line results were not "
+        "recorded for this run, so none are marked.</p>" + f'<div class="source">{pre(source)}</div>'
+        + details("Direct baseline test", read("transfer/baseline/tests/test_existing.py"))
+        + '<p class="soft">Recorded on Python 3.10; commits <code>6fde44f</code> (report), <code>ac8f677</code> (code).</p>')
+    return f'<section data-run="transfer" aria-label="Run B">{page}</section>'
 
 
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Coverage verifier: two recorded runs</title>
+<title>Coverage verifier: recorded replay of two runs</title>
 <link rel="icon" href="data:,">
 <style>
-:root{--paper:#f6f7f4;--ink:#17201d;--soft:#55625d;--rule:#cdd3cd;--yes:#00684a;--no:#a3340e}
+:root{--paper:#f6f7f4;--ink:#17201d;--soft:#55625d;--rule:#cdd3cd;--hit:#00684a;--miss:#b23a10;--new:#e1efe4}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 Georgia,serif}
-main{max-width:960px;margin:auto;padding:32px 20px 48px}
-h1{font-size:32px;line-height:1.15;margin:0 0 10px}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 "Sitka Text",Georgia,serif}
+main{max-width:1080px;margin:auto;padding:32px 24px 56px}
+h1{font-size:34px;line-height:1.15;margin:0 0 8px}
 h2{font-size:21px;margin:40px 0 12px;padding-top:12px;border-top:2px solid var(--ink)}
-h3{font-size:19px;margin:20px 0 12px;padding-left:10px;border-left:5px solid var(--ink)}
-h3.yes{border-color:var(--yes);color:var(--yes)}h3.no{border-color:var(--no);color:var(--no)}
-h4{font-size:16px;margin:20px 0 8px}
-p,li{max-width:72ch}
-code,pre,table,.stat b,button{font-family:Consolas,Menlo,monospace;font-variant-numeric:tabular-nums}
-.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-button{font-size:14px;padding:11px 14px;background:#fff;color:var(--ink);border:1px solid var(--soft);cursor:pointer}
+h3{font-size:17px;margin:8px 0}
+p{margin:0 0 12px;max-width:72ch}
+code,pre,table,button,.result b{font-family:"Cascadia Mono",Consolas,monospace;font-variant-numeric:tabular-nums}
+code{font-size:.88em;overflow-wrap:anywhere}
+.soft{color:var(--soft);font-size:15px}
+.replay{border:2px solid var(--ink);background:#fff;padding:12px 16px;margin:16px 0;max-width:none}
+.replay strong{display:block;font-size:19px}
+.runs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{font-size:14px;text-align:left;padding:12px 16px;background:#fff;color:var(--ink);border:1px solid var(--soft);cursor:pointer}
+button b{display:block;font-size:16px}
 button[aria-pressed=true]{background:var(--ink);color:#fff}
 :focus-visible{outline:3px solid #1463b8;outline-offset:2px}
-.stat{display:flex;flex-wrap:wrap;gap:0 40px}.stat p{margin:0;color:var(--soft)}
-.stat b{display:block;font-size:32px;color:var(--ink)}
-.scroll{overflow-x:auto;background:#fff;border:1px solid var(--rule);margin:12px 0}
+.target{margin:20px 0 8px;max-width:none}
+.target span{display:inline-block;border:1px solid var(--ink);padding:0 8px;margin-right:10px;font-size:14px}
+.hero>p{margin:8px 0 0;color:var(--soft);font-size:15px}
+.result{display:flex;flex-wrap:wrap;gap:4px 56px;margin:0 0 8px}
+.result div{font-size:15px;color:var(--soft)}
+.result b{display:block;font-size:42px;line-height:1.2;color:var(--ink);white-space:nowrap}
+.second .result b{font-size:26px}
+.result s{text-decoration:none;color:var(--miss)}.result em{font-style:normal;color:var(--hit)}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);list-style:none;margin:0;padding:0;border:1px solid var(--rule);background:#fff}
+.flow li{padding:14px 16px;border-left:1px solid var(--rule);font-size:15px}
+.flow li:first-child{border:0}
+.flow strong{display:block;font-size:17px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+.pair>section{min-width:0}
+.verdict{font-weight:700;padding-left:10px;border-left:5px solid;margin:0}
+.verdict.yes{border-color:var(--hit);color:var(--hit)}.verdict.no{border-color:var(--miss);color:var(--miss)}
+.scroll{overflow-x:auto;background:#fff;border:1px solid var(--rule);margin:8px 0 12px}
 table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{padding:5px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--rule)}
-table.code th,table.code td{padding:0 8px;border:0;white-space:pre}
-.src{width:100%}.hit{color:var(--yes)}.miss{color:var(--no);font-weight:700;background:#fbeae4}.n{color:var(--soft)}
-pre{background:#fff;border:1px solid var(--rule);padding:12px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto}
-summary{cursor:pointer;padding:8px 0}
+.grid th,.grid td{padding:5px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--rule)}
+.code{line-height:1.7}.code th,.code td{padding:0 8px;text-align:center;white-space:pre}
+.code thead th{border-bottom:1px solid var(--rule)}.code tbody th{color:var(--soft);font-weight:400}
+.code .src{text-align:left;width:100%;border-left:1px solid var(--rule)}
+.grid td:first-child code{white-space:nowrap;overflow-wrap:normal}
+.source pre{max-height:none}
+@media(max-width:760px){.grid td:first-child{font-size:11px}}
+.hit{color:var(--hit)}.miss{color:var(--miss);font-weight:700}tr.new{background:var(--new)}
+pre{background:#fff;border:1px solid var(--rule);padding:12px;margin:0 0 12px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;max-height:440px;overflow:auto}
+summary{cursor:pointer;padding:8px 0;font-size:15px}
 [hidden]{display:none!important}
-@media(max-width:600px){main{padding:20px 12px}h1{font-size:25px}.stat b{font-size:25px}table{font-size:11.5px}th,td{padding:4px 5px}
-table.code th,table.code td{padding:0 4px}button{font-size:13px;padding:11px 10px}}
+@media(max-width:760px){main{padding:20px 14px}h1{font-size:27px}.result{gap:4px 28px}.result b{font-size:30px}.second .result b{font-size:21px}
+.runs,.flow,.pair{grid-template-columns:minmax(0,1fr)}.flow li{border-left:0;border-top:1px solid var(--rule)}
+.code{font-size:11.5px}.code th,.code td{padding:0 3px}.grid{font-size:12px}.grid th,.grid td{padding:4px 6px}}
 </style></head><body><main>
-<h1>Coverage verifier: two recorded runs</h1>
-<p>A verifier keeps proposed tests only if they pass, lose no covered line or branch, and raise coverage.
-This page shows two separate offline records. Their numbers are not comparable or additive.
-Nothing here executes code.</p>
-
-<nav class="tabs" aria-label="Recorded run">
-<button type="button" data-pick="run" data-value="toy">Run A: toy pricing fixture</button>
-<button type="button" data-pick="run" data-value="transfer">Run B: graph.measure.regressions</button>
+<h1>Coverage verifier: proposed tests, accepted or rejected</h1>
+<p>A proposal is kept only if its tests pass, no covered line or branch is lost, and coverage rises.</p>
+<p class="replay"><strong>Recorded replay. Nonblind evidence.</strong>
+Results were recorded offline; this page executes no tests and calls no model. A coding agent wrote the cases
+after reading the source, so neither run is a blinded or independent evaluation.</p>
+<nav class="runs" aria-label="Recorded run">
+<button type="button" data-pick="toy"><b>Run A</b>Toy pricing fixture</button>
+<button type="button" data-pick="transfer"><b>Run B</b>graph.measure.regressions</button>
 </nav>
-<div data-intro="toy"><p>An invented pricing module, written by the same agent that wrote the accepted cases.
-Recorded @DATE@ on Python @PY@, code at commit <code>@COMMIT@</code>; exhibit commits <code>cc8e2af</code>, <code>a749fbe</code>.</p></div>
-<div data-intro="transfer"><p>The verifier's own comparison function, taken from this project, with synthetic measurement records as inputs.
-Recorded on Python 3.10; commits <code>6fde44f</code> (report), <code>ac8f677</code> (code).</p>
-<details><summary>The target function (graph/measure.py, line @LINE@)</summary>@SOURCE@</details></div>
-<nav class="tabs" aria-label="Case">
-<button type="button" data-pick="case" data-value="baseline">Baseline</button>
-<button type="button" data-pick="case" data-value="accepted">Accepted</button>
-<button type="button" data-pick="case" data-value="rejected">Rejected</button>
-</nav>
-<div aria-live="polite">@CASES@</div>
+<p class="soft">Two separate records with different scopes. Their numbers are not comparable or additive.</p>
+@RUNS@
 
 <h2>Architecture</h2>
-<ol>
-<li><strong>Measure</strong> the baseline tests under coverage.py. Runs use a temporary copy, except Run B’s original-suite comparison, which runs in the project tree.</li>
-<li><strong>Parse</strong> a bounded JSON proposal. Each run has its own hand-written schema; out-of-schema input stops here.</li>
-<li><strong>Render</strong> pytest code with a trusted renderer and check it against an AST allowlist.</li>
-<li><strong>Measure</strong> again.</li>
-<li><strong>Compare</strong> with <code>regressions</code>: an empty list accepts; any reason rejects.</li>
-</ol>
-<p>In Run B, <code>regressions</code> is both the target under test and the comparison that judged the proposal.</p>
-
-<h2>Limits</h2>
+<p><code>JSON proposal → schema check → trusted renderer → AST allowlist → pytest with coverage → regressions → accept or reject</code></p>
+<p>Each run has its own hand-written schema. Out-of-schema input stops before anything runs. An empty reason list from
+<code>regressions</code> accepts; any reason rejects. In Run B it is both the target under test and the judge.</p>
+<h2>Methodology and limits</h2>
 <ul>
 <li>Cases were written offline by a coding agent under human direction. No live or paid model was called.</li>
-<li>Not blinded or independent: source was read before cases were written.</li>
+<li>Tests run in a temporary copy, except Run B’s original-suite comparison, which runs in the project tree.</li>
 <li>One toy module and one pure function. This says nothing about generic coverage quality, other repositories or AI accuracy.</li>
 <li>Coverage shows that code ran, not that an expected value is right.</li>
 <li>Schema and AST checks narrow the input. They are not an operating-system sandbox.</li>
 </ul>
 </main>
 <script>
-const state={run:"toy",case:"baseline"};
-function show(){
-  document.querySelectorAll("[data-pick]").forEach(b=>b.setAttribute("aria-pressed",state[b.dataset.pick]===b.dataset.value));
-  document.querySelectorAll("[data-intro]").forEach(d=>d.hidden=d.dataset.intro!==state.run);
-  document.querySelectorAll(".case").forEach(s=>s.hidden=s.dataset.run!==state.run||s.dataset.case!==state.case);
+const buttons=document.querySelectorAll("[data-pick]");
+function show(run){
+  buttons.forEach(b=>b.setAttribute("aria-pressed",b.dataset.pick===run));
+  document.querySelectorAll("[data-run]").forEach(s=>s.hidden=s.dataset.run!==run);
 }
-document.querySelectorAll("[data-pick]").forEach(b=>b.addEventListener("click",()=>{state[b.dataset.pick]=b.dataset.value;show();}));
-show();
+buttons.forEach(b=>b.addEventListener("click",()=>show(b.dataset.pick)));
+show("transfer");
 </script>
 </body></html>
 """
 
 
 def main():
-    toy, e = toy_cases()
-    source, line = function_source("graph/measure.py", "regressions")
-    values = {"DATE": e["captured"], "PY": e["python"], "COMMIT": e["commit"], "LINE": str(line),
-              "SOURCE": pre(source), "CASES": toy + transfer_cases()}
-    page = re.sub(r"@([A-Z]+)@", lambda m: values[m.group(1)], PAGE)
+    page = PAGE.replace("@RUNS@", toy_run() + transfer_run())
     out = HERE / "transfer-web" / "index.html"
     out.parent.mkdir(exist_ok=True)
     out.write_text(page, encoding="utf-8", newline="\n")
