@@ -9,11 +9,14 @@
   in a temporary copy (line and branch coverage, max 3 attempts)
 - Pluggable writer: `ScriptedWriter` (offline) and `ClaudeWriter` (SDK)
 - Proposal path and AST allowlist checks before execution
+- `CaseWriter`: data-only JSON cases rendered by trusted code (`proposals/README.md`)
+- No repository path argument; only the bundled toy module can run
 
 ## Run (Python with pytest, pytest-cov, langgraph, claude-agent-sdk; checked on 3.13)
 - `py -3.13 main.py`: offline scripted demo
 - `py -3.13 -m pytest`: contract tests
-- `py -3.13 main.py --writer claude`: paid API, up to 3 calls at $0.50 budget each
+- `py -3.13 main.py --cases proposals/agent_cases.json`: offline JSON cases
+- `py -3.13 main.py --writer claude --allow-paid-api`: paid API, up to 3 calls at $0.50 budget each
 
 ## Limits
 - `ClaudeWriter` is tested only against a fake `query()`; never run against the API
