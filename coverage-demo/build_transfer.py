@@ -4,6 +4,7 @@ import ast
 import html
 import json
 import re
+import subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -130,6 +131,59 @@ def function_source(path, name):
     return ast.get_source_segment(source, node), node.lineno
 
 
+def quality_section():
+    """Fixed mutant diagnostic, parsed from the committed report at 6530f71. Nothing is re-run."""
+    doc = subprocess.run(["git", "show", "6530f71:docs/TEST-QUALITY-EVIDENCE.md"], cwd=ROOT,
+                         capture_output=True, encoding="utf-8", check=True).stdout
+    cov = re.search(
+        r"direct baseline: (\d+) passing test, (\d+/\d+) lines and (\d+/\d+) branches\. "
+        r"With the recorded proposal: (\d+) passing tests, (\d+/\d+) lines and (\d+/\d+) branches, accepted\. "
+        r"With the weak proposal: (\d+) passing tests, (\d+/\d+) lines and (\d+/\d+) branches, accepted", doc).groups()
+    matrix = re.findall(r"^\| ([^|]+?) \| (Survived|Detected) \| (Survived|Detected) \| (Survived|Detected) \|$", doc, re.M)
+    assert len(matrix) == 5, "mutant table changed"
+    # Display order: baseline, one-case (weak), four-case (recorded). Report order is baseline, recorded, weak.
+    groups = [("Baseline", "1 direct test", cov[1:3], 1), ("One-case proposal", "line_gain only, accepted", cov[7:9], 3),
+              ("Four-test proposal", "recorded cases, accepted", cov[4:6], 2)]
+    assert [sum(row[g[3]] == "Detected" for row in matrix) for g in groups] == [0, 2, 4]
+
+    def bar(name, value):
+        covered, total = map(int, value.split("/"))
+        return (f'<p class="meter">{name} <b>{value}</b><span aria-hidden="true">'
+                f'<i style="width:{100 * covered / total:.2f}%"></i></span></p>')
+
+    cards = ""
+    for title, note, (lines, branches), column in groups:
+        caught = sum(row[column] == "Detected" for row in matrix)
+        dots = "".join(f'<i class="{"on" if row[column] == "Detected" else ""}"></i>' for row in matrix)
+        cards += (f'<div class="card"><h3>{title}</h3><p class="soft">{note}</p>'
+                  f'<p class="label">Code that ran</p>{bar("Lines", lines)}{bar("Branches", branches)}'
+                  f'<p class="label">Authored faults caught</p><p class="score">{caught}/5</p>'
+                  f'<p class="dots" aria-hidden="true">{dots}</p></div>')
+
+    def cell(value):
+        return f'<span class="{"hit" if value == "Detected" else "miss"}">{value}</span>'
+
+    rows = [[esc(r[0]), cell(r[1]), cell(r[3]), cell(r[2])] for r in matrix]
+    missed = [r[0] for r in matrix if set(r[1:]) == {"Survived"}]
+    assert missed == ["Ignore missing or failing baseline tests"]
+    return ('<div id="quality"><h2>Coverage is not fault detection</h2>'
+            '<p>Coverage says which code ran. To see whether tests notice wrong behaviour, five deliberate faults '
+            '(mutants) were planted in <code>regressions</code>, one at a time.</p>'
+            f'<div class="cards">{cards}</div>'
+            '<p class="soft">Coverage counts are the direct test plus each proposal, over all of '
+            '<code>graph/measure.py</code>. Fault counts are each group run <strong>alone</strong>; a combined '
+            'mutant run was not measured.</p>'
+            '<div class="missed"><strong>Missed by all three: the baseline-test regression.</strong> With the check '
+            'for missing or failing baseline tests switched off, every group still passed, including the four-test '
+            'proposal.</div>'
+            + table(["Planted fault", "Baseline", "One case", "Four tests"], rows)
+            + '<p>The one-case proposal was accepted on a branch gain alone (4/18 → 5/18; lines stayed 23/59).</p>'
+            '<p class="soft"><strong>Scope:</strong> one function, five hand-picked faults. The same agent wrote the '
+            'cases and the faults, knowing the implementation: nonblind, not independent. This does not estimate real '
+            'defect detection, is not a score for the 64-test project suite, and is not used as an acceptance gate. '
+            'Recorded on Python 3.13.7; commits <code>c423ad4</code> (replay), <code>6530f71</code> (report).</p></div>')
+
+
 def transfer_run():
     rows = report_rows()
     direct, direct_new = rows["Direct baseline"], rows["Direct baseline plus four cases"]
@@ -149,7 +203,8 @@ def transfer_run():
         + '<div class="second">' + hero(f"Separate direct baseline, {direct[0]} → {direct_new[0]} passing tests",
                                         pair(direct, direct_new, 1), pair(direct, direct_new, 2)) + "</div>"
         + '<p class="soft">Counts cover all of <code>graph/measure.py</code>, not only <code>regressions</code>. '
-        f'All {full[0]} original test IDs remained passing.</p>'
+        f'All {full[0]} original test IDs remained passing. '
+        '<a href="#quality">Did the added coverage catch faults?</a></p>'
         + flow([("1. Baseline", f"Measured twice: a {direct[0]}-test direct file and the {full[0]}-test project suite."),
                 ("2. Proposed cases", "Four cases as bounded JSON, written offline."),
                 ("3. Test and verify", "Trusted code renders pytest; coverage and test outcomes are compared."),
@@ -164,6 +219,7 @@ def transfer_run():
             "the proposal was rejected, although it executed an additional branch. The one direct baseline test was "
             "retained.</p><p>The report records no line or branch counts for this run, so none are shown.</p>"
             + details("Proposal JSON", read("transfer/wrong.json")))
+        + quality_section()
         + f"<h2>The target function</h2><p class=\"soft\">graph/measure.py, from line {line}. Per-line results were not "
         "recorded for this run, so none are marked.</p>" + f'<div class="source">{pre(source)}</div>'
         + details("Direct baseline test", read("transfer/baseline/tests/test_existing.py"))
@@ -224,8 +280,19 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 pre{background:#fff;border:1px solid var(--rule);padding:12px;margin:0 0 12px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;max-height:440px;overflow:auto}
 summary{cursor:pointer;padding:8px 0;font-size:15px}
 [hidden]{display:none!important}
+a{color:inherit}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}
+.card{background:#fff;border:1px solid var(--rule);padding:14px 16px;min-width:0}
+.card h3{margin:0}.card p{margin:0 0 6px}
+.label{font-weight:700;font-size:15px;border-top:1px solid var(--rule);padding-top:8px;margin-top:10px!important}
+.meter{font-size:14px}.meter b{float:right;font-family:"Cascadia Mono",Consolas,monospace}
+.meter span{display:block;height:8px;background:#e6e9e4;clear:both}.meter i{display:block;height:100%;background:var(--soft)}
+.score{font:600 44px/1.1 "Cascadia Mono",Consolas,monospace}
+.dots{display:flex;gap:6px}.dots i{width:28px;height:28px;border:2px dashed var(--miss)}.dots i.on{background:var(--hit);border:2px solid var(--hit)}
+.missed{border:2px solid var(--miss);background:#fff;padding:12px 16px;margin:12px 0}
+.missed strong{display:block;color:var(--miss)}
 @media(max-width:760px){main{padding:20px 14px}h1{font-size:27px}.result{gap:4px 28px}.result b{font-size:30px}.second .result b{font-size:21px}
-.runs,.flow,.pair{grid-template-columns:minmax(0,1fr)}.flow li{border-left:0;border-top:1px solid var(--rule)}
+.runs,.flow,.pair,.cards{grid-template-columns:minmax(0,1fr)}.flow li{border-left:0;border-top:1px solid var(--rule)}
 .code{font-size:11.5px}.code th,.code td{padding:0 3px}.grid{font-size:12px}.grid th,.grid td{padding:4px 6px}}
 </style></head><body><main>
 <h1>Coverage verifier: proposed tests, accepted or rejected</h1>
