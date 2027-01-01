@@ -1,0 +1,5 @@
+﻿# Public contract frozen before proposals
+
+Target: `graph.measure.regressions(before, after) -> list[str]`. The arguments are measurement records: `ok`, `error`, a mapping `tests` of test names to outcomes, and `coverage` containing covered/total line and branch counts and executed line/branch lists. If the candidate is not okay, the function returns its error as the sole reason. Otherwise it reports baseline tests that are missing or no longer passed, lines and branches covered before but not after, and lack of an increase in either covered-line or covered-branch counts. It returns an empty list when none of those conditions applies. Test names and lost coverage are reported in sorted order. It is a comparison function; it does not run pytest or access files.
+
+The baseline below is a new direct unit test for identical successful measurement records. Existing workflow tests exercise this function indirectly and remain unchanged; the full project suite is also run separately. All proposal inputs are synthetic public measurement records.
