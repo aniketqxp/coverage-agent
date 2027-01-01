@@ -9,8 +9,8 @@ A loop that measures test coverage, has a writer propose tests, and keeps them o
 
 ## Where things live
 
-- Current version: the private repo `aniketqxp/coverage-agent`. Every task starts from it and ends in it.
-- Old unsorted changes: branches named `leftovers/<date>` in the private repo. Lines of work that never joined: `before-<date>/*`.
+- Current version: this public repo. Every task starts from it, and finished work goes straight into it.
+- Old unsorted changes: kept privately by the owner, not in this repo.
 - Data: No stored data. The Taiga checkout in `.local/` stays on this computer and is not in Git.
 
 ## Decisions
