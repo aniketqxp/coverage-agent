@@ -87,13 +87,6 @@ def test_baseline_regression_does_not_mask_coverage_problems():
     ]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "graph.measure.regressions iterates before['tests'] in insertion order; "
-        "transfer/CONTRACT.md requires test names in sorted order"
-    ),
-)
 def test_reports_regressed_baseline_test_names_in_sorted_order():
     before = _record(
         tests={
@@ -110,7 +103,9 @@ def test_reports_regressed_baseline_test_names_in_sorted_order():
 
 
 def test_rejects_failed_candidate_run_before_comparing_coverage():
-    before = {"tests": {"tests.test_existing::test_baseline": "passed"}}
-    after = {"ok": False, "error": "baseline test failed"}
+    before = _record(lines=(1,))
+    after = _record(lines=(1, 2))
+    after["ok"] = False
+    after["error"] = "baseline test failed"
 
     assert regressions(before, after) == ["baseline test failed"]
