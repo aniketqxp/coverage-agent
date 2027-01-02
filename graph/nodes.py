@@ -99,26 +99,49 @@ def verifier(state: CoverageState) -> CoverageState:
     }
 
 
+def evaluate_candidate(
+    workspace: Path,
+    module_name: str,
+    baseline: dict,
+    proposal: Proposal,
+    destination: Path,
+    before_files: dict[str, str] | None = None,
+    *,
+    rollback_on_reject: bool = True,
+    mutation_error: str = "fixture files changed during the test run",
+) -> tuple[dict, list[str], bool]:
+    """Write, measure, and check one validated candidate file.
+
+    Returns (measurement, failures, accepted). When rollback_on_reject is True,
+    removes destination unless accepted (including if measurement raises).
+    """
+    if before_files is None:
+        before_files = snapshot(workspace)
+    accepted = False
+    try:
+        destination.write_text(proposal.content, encoding="utf-8")
+        after = measure(workspace, module_name)
+        failures = regressions(baseline, after)
+        after_files = snapshot(workspace)
+        after_files.pop(proposal.path, None)
+        if after_files != before_files:
+            failures.append(mutation_error)
+        accepted = not failures
+    finally:
+        if rollback_on_reject and not accepted:
+            destination.unlink(missing_ok=True)
+    return after, failures, accepted
+
+
 def _try_candidate(workspace: Path, baseline: dict, current: dict, proposal: Proposal):
-    """Write and measure one candidate file; delete it unless accepted."""
+    """Validate, write, and measure one candidate file; delete it unless accepted."""
     source = (workspace / f"{MODULE_NAME}.py").read_text(encoding="utf-8")
     try:
         destination = validate(proposal, workspace, MODULE_NAME, source)
     except ProposalRejected as error:
         return [f"rejected: {error}"], current
 
-    before_files = snapshot(workspace)
-    accepted = False
-    try:
-        destination.write_text(proposal.content, encoding="utf-8")
-        after = measure(workspace, MODULE_NAME)
-        failures = regressions(baseline, after)
-        files = snapshot(workspace)
-        files.pop(proposal.path, None)
-        if files != before_files:
-            failures.append("fixture files changed during the test run")
-        accepted = not failures
-    finally:
-        if not accepted:
-            destination.unlink(missing_ok=True)
+    after, failures, accepted = evaluate_candidate(
+        workspace, MODULE_NAME, baseline, proposal, destination
+    )
     return failures, after if accepted else current
