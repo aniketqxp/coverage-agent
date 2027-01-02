@@ -7,8 +7,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from graph.measure import measure, regressions
-from graph.nodes import snapshot
+from graph.measure import measure
+from graph.nodes import evaluate_candidate, snapshot
 from graph.validation import validate
 from graph.writers import Proposal
 
@@ -130,14 +130,17 @@ def run(raw=None):
             return result
         proposal = render(doc)
         destination = validate(proposal, workspace, "measure", SOURCE.read_text(encoding="utf-8"))
-        destination.write_text(proposal.content, encoding="utf-8")
-        after = measure(workspace, "measure")
-        failures = regressions(baseline, after)
-        after_files = snapshot(workspace)
-        after_files.pop(proposal.path, None)
-        if after_files != before_files:
-            failures.append("fixture files changed during test run")
-        result.update(candidate=after, accepted=not failures, failures=failures)
+        after, failures, accepted = evaluate_candidate(
+            workspace,
+            "measure",
+            baseline,
+            proposal,
+            destination,
+            before_files,
+            rollback_on_reject=False,
+            mutation_error="fixture files changed during test run",
+        )
+        result.update(candidate=after, accepted=accepted, failures=failures)
         return result
 
 
