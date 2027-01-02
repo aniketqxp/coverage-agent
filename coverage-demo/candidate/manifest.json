@@ -1,5 +1,5 @@
 {
-  "candidate_lf_sha256": "044ce7ba845f1334304b279e4efce651e0d4a67c913328ac0e9dd457288c1cae",
+  "candidate_lf_sha256": "1ba2ff8ca4dec2a3236cb07040fc79bd925bbb19bac6630caf71d8eb21afabec",
   "candidate_path": "coverage-demo/candidate/index.html",
   "followup_diagnostic": {
     "pytest": "9.2.0",
@@ -71,8 +71,8 @@
   },
   "input_lf_sha256": {
     "coverage-demo/build_transfer.py": "99e2de45e139434717d42f71eb88027d59096c2647556feea37373c136e0bba2",
-    "docs/BASELINE-REGRESSION-QUALITY.md": "28ed824a02f529aef23badf356d3dc5cae94fd7c91dd69bf600e05d94bc21f3c",
-    "graph/measure.py": "5164250c46340414b081a1339eb7e3eb5e2a9d4922cabff56db1f04b64076d22",
+    "docs/BASELINE-REGRESSION-QUALITY.md": "15a1e58032c8fc15967c8385575ca557cc39a5b7bf8d0fff88aeb7dc0b9c3683",
+    "graph/measure.py": "831569b93407efa051d7db985e41737e830b1d53d7bf661f44a2655044d548b2",
     "tests/test_baseline_regression.py": "4242fd54945ea6dd09134c2bf99e99ce485521a3e0bcb0fbcd4bdcfdab85d8cb",
     "transfer/frozen/measure.py": "b2d659f97e64700022a536ccf3b46090e8900b0a111bf3f61d68f6db5673f6e1"
   },

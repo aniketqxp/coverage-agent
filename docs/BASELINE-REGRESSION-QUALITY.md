@@ -20,7 +20,7 @@ The historical frozen experiment remains separately reproducible via `python -m 
 
 | Role | Path | LF SHA-256 |
 | --- | --- | --- |
-| Current source under test | `graph/measure.py` | `5164250c46340414b081a1339eb7e3eb5e2a9d4922cabff56db1f04b64076d22` |
+| Current source under test | `graph/measure.py` | `831569b93407efa051d7db985e41737e830b1d53d7bf661f44a2655044d548b2` |
 | Archived frozen source (historical only) | `transfer/frozen/measure.py` | `b2d659f97e64700022a536ccf3b46090e8900b0a111bf3f61d68f6db5673f6e1` |
 | Focused test suite (9 collected tests) | `tests/test_baseline_regression.py` | `4242fd54945ea6dd09134c2bf99e99ce485521a3e0bcb0fbcd4bdcfdab85d8cb` |
 
