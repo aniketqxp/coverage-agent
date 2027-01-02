@@ -1,0 +1,84 @@
+{
+  "candidate_lf_sha256": "044ce7ba845f1334304b279e4efce651e0d4a67c913328ac0e9dd457288c1cae",
+  "candidate_path": "coverage-demo/candidate/index.html",
+  "followup_diagnostic": {
+    "pytest": "9.2.0",
+    "python": "3.13.5",
+    "source_path": "graph/measure.py",
+    "summary": {
+      "detected": 5,
+      "invalid": 0,
+      "score": "5/5",
+      "survived": 0,
+      "total_mutants": 5
+    },
+    "test_path": "tests/test_baseline_regression.py",
+    "total_tests": 9,
+    "variants": [
+      {
+        "assertion_failures": 0,
+        "exit_code": 0,
+        "label": "Unmodified graph/measure.py",
+        "name": "original",
+        "status": "Survived"
+      },
+      {
+        "assertion_failures": 1,
+        "exit_code": 1,
+        "label": "Ignore candidate failure",
+        "name": "ignore_candidate_failure",
+        "status": "Detected"
+      },
+      {
+        "assertion_failures": 7,
+        "exit_code": 1,
+        "label": "Ignore missing or failing baseline tests",
+        "name": "ignore_baseline_test_regression",
+        "status": "Detected"
+      },
+      {
+        "assertion_failures": 7,
+        "exit_code": 1,
+        "label": "Reverse lost-lines subtraction",
+        "name": "reverse_lost_lines",
+        "status": "Detected"
+      },
+      {
+        "assertion_failures": 1,
+        "exit_code": 1,
+        "label": "Reverse lost-branches subtraction",
+        "name": "reverse_lost_branches",
+        "status": "Detected"
+      },
+      {
+        "assertion_failures": 7,
+        "exit_code": 1,
+        "label": "Require both line and branch gain",
+        "name": "require_both_gains",
+        "status": "Detected"
+      }
+    ]
+  },
+  "historical_experiment": {
+    "frozen_archive_lf_sha256": "b2d659f97e64700022a536ccf3b46090e8900b0a111bf3f61d68f6db5673f6e1",
+    "scores": [
+      0,
+      2,
+      4
+    ],
+    "source_commit": "6530f71",
+    "total_mutants": 5
+  },
+  "input_lf_sha256": {
+    "coverage-demo/build_transfer.py": "99e2de45e139434717d42f71eb88027d59096c2647556feea37373c136e0bba2",
+    "docs/BASELINE-REGRESSION-QUALITY.md": "28ed824a02f529aef23badf356d3dc5cae94fd7c91dd69bf600e05d94bc21f3c",
+    "graph/measure.py": "5164250c46340414b081a1339eb7e3eb5e2a9d4922cabff56db1f04b64076d22",
+    "tests/test_baseline_regression.py": "4242fd54945ea6dd09134c2bf99e99ce485521a3e0bcb0fbcd4bdcfdab85d8cb",
+    "transfer/frozen/measure.py": "b2d659f97e64700022a536ccf3b46090e8900b0a111bf3f61d68f6db5673f6e1"
+  },
+  "kind": "staged-candidate-exhibit",
+  "live_path": "coverage-demo/transfer-web/index.html",
+  "live_path_modified": false,
+  "schema_version": 1,
+  "scope": "Same-author diagnostic, five fixed mutants on graph.measure.regressions. Separate from the archived frozen 0/5, 2/5, 4/5 experiment. Not a generalized mutation score or production acceptance gate."
+}
