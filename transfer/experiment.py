@@ -13,7 +13,9 @@ from graph.validation import validate
 from graph.writers import Proposal
 
 ROOT = Path(__file__).resolve().parent
-SOURCE = ROOT.parent / "graph" / "measure.py"
+# Archived frozen snapshot of graph/measure.py at commit e04481f (pre-sorted-test-name fix),
+# preserved so the historical 0/5, 2/5, 4/5 experiment hashes remain reproducible.
+SOURCE = ROOT / "frozen" / "measure.py"
 MAX_BYTES = 12000
 MAX_CASES = 10
 NAME = re.compile(r"[a-z0-9_]{1,40}\Z")

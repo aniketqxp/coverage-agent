@@ -94,7 +94,7 @@ def regressions(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
         return [after["error"]]
     problems = [
         f"baseline test no longer passes: {name}"
-        for name in before["tests"]
+        for name in sorted(before["tests"])
         if after["tests"].get(name) != "passed"
     ]
     old, new = before["coverage"], after["coverage"]
